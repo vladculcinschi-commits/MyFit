@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MyFit</title>
+  <style>
+    :root {
+      --bg:#0b0e17; --panel:#141926; --card:#161c2c; --surface:#101522; --surface-2:#171e30;
+      --border:#2b3652; --border-strong:#3d4b6e; --text:#f4f4f5; --muted:#9fb0cc;
+      --accent:#3b82f6; --ok:#10b981;
+      --glow-a: rgba(59,130,246,0.22); --glow-b: rgba(16,185,129,0.18); --glow-c: rgba(139,92,246,0.16);
+    }
+    body.theme-light {
+      --bg:#eef2f7; --panel:#ffffff; --card:#f8fafc; --surface:#e9eef5; --surface-2:#e2e8f0;
+      --border:#cbd5e1; --border-strong:#94a3b8; --text:#0f172a; --muted:#475569;
+      --glow-a: rgba(59,130,246,0.14); --glow-b: rgba(16,185,129,0.12); --glow-c: rgba(14,165,233,0.10);
+    }
+    body.phase-prep { --glow-a: rgba(245,158,11,0.28); --glow-b: rgba(234,88,12,0.18); --glow-c: rgba(59,130,246,0.14); }
+    body.phase-work { --glow-a: rgba(16,185,129,0.30); --glow-b: rgba(6,182,212,0.22); --glow-c: rgba(59,130,246,0.16); }
+    body.phase-rest { --glow-a: rgba(59,130,246,0.32); --glow-b: rgba(99,102,241,0.24); --glow-c: rgba(14,165,233,0.16); }
+    body.phase-cycle-rest { --glow-a: rgba(168,85,247,0.30); --glow-b: rgba(56,189,248,0.22); --glow-c: rgba(59,130,246,0.14); }
+    body.phase-done { --glow-a: rgba(168,85,247,0.28); --glow-b: rgba(16,185,129,0.20); --glow-c: rgba(59,130,246,0.16); }
+
+    @keyframes meshDrift { 0% { background-position: 0% 20%, 100% 0%, 50% 100%; } 50% { background-position: 100% 70%, 15% 40%, 80% 10%; } 100% { background-position: 0% 20%, 100% 0%, 50% 100%; } }
+    @keyframes cardIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes pillPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } 50% { box-shadow: 0 0 0 7px rgba(74,222,128,0.16); } }
+    @keyframes stageAura { 0%, 100% { border-color: rgba(74,222,128,0.45); } 50% { border-color: rgba(56,189,248,0.75); } }
+    @keyframes introOut { to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
+    @keyframes nextBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    body {
+      font-family: "Arial Narrow", "Roboto Condensed", system-ui, sans-serif;
+      margin: 0; color: var(--text); min-height: 100dvh; background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 12% 18%, var(--glow-a), transparent 46%),
+        radial-gradient(circle at 88% 12%, var(--glow-b), transparent 48%),
+        radial-gradient(circle at 55% 92%, var(--glow-c), transparent 52%);
+      background-size: 160% 160%, 160% 160%, 160% 160%;
+      animation: meshDrift 16s ease-in-out infinite;
+    }
+    body.no-dynamic-bg, body.theme-light { animation: none; }
+    body.no-fx .timer-stage.running, body.no-fx .phase-pill.work { animation: none !important; }
+
+    .intro-splash { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; background: var(--bg); }
+    .intro-splash.leaving { animation: introOut 0.35s ease forwards; }
+    .intro-splash.gone { display: none; }
+    .intro-card { width: 100%; max-width: 360px; text-align: center; padding: 30px 24px; border-radius: 22px; background: var(--panel); border: 1px solid var(--border-strong); animation: cardIn 0.4s ease both; }
+    .intro-bolt { width: 64px; height: 64px; margin: 0 auto 12px; border-radius: 18px; display: grid; place-items: center; font-size: 1.5rem; font-weight: 900; background: linear-gradient(135deg, #10b981, #0ea5e9); color: #fff; }
+    .intro-title { margin: 0; font-size: 1.85rem; font-weight: 900; font-style: italic; text-transform: uppercase; }
+    .intro-sub { margin: 8px 0 18px; color: var(--muted); font-weight: 700; }
+    .intro-start-btn { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid #6ee7b7; background: linear-gradient(135deg, #059669, #10b981); color: #fff; font-size: 1.05rem; font-weight: 900; text-transform: uppercase; cursor: pointer; }
+
+    header { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 8px; padding: 12px 14px; background: var(--card); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20; }
+    .hdr-right { display: flex; align-items: center; gap: 6px; }
+    .icon-btn { width: 42px; height: 42px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-size: 1.25rem; font-weight: 900; display: grid; place-items: center; cursor: pointer; }
+    .home-hdr-btn { height: 42px; padding: 0 11px; border-radius: 10px; border: 1px solid #60a5fa; background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff; font-size: 0.82rem; font-weight: 900; font-style: italic; text-transform: uppercase; white-space: nowrap; }
+    .account-icon-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.1; }
+    h1 { margin: 0; font-size: 1.15rem; font-weight: 900; font-style: italic; text-transform: uppercase; text-align: center; }
+    h2 { font-weight: 800; font-style: italic; text-transform: uppercase; margin: 0 0 8px; font-size: 1.05rem; }
+    button { cursor: pointer; touch-action: manipulation; }
+    button:active { transform: scale(0.96); }
+
+    .drawer-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 40; }
+    .drawer-backdrop.open { display: block; }
+    .drawer { position: fixed; top: 0; left: 0; bottom: 0; width: 275px; max-width: 82vw; background: var(--panel); border-right: 1px solid var(--border-strong); padding: 18px 14px; transform: translateX(-100%); transition: transform 0.25s ease; z-index: 50; display: flex; flex-direction: column; gap: 8px; }
+    .drawer.open { transform: translateX(0); }
+    .drawer-title { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; font-weight: 800; margin: 8px 4px 2px; }
+    .drawer-btn { width: 100%; text-align: left; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 0.96rem; font-weight: 800; font-style: italic; text-transform: uppercase; }
+    .drawer-btn.active { background: linear-gradient(135deg, #2563eb, #06b6d4); border-color: #60a5fa; color: #fff; }
+
+    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 95; place-items: center; padding: 16px; }
+    .modal-backdrop.open { display: grid; }
+    .modal-card { width: 100%; max-width: 360px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 16px; padding: 16px; }
+
+    .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 14px 16px 0; }
+    button.nav { padding: 13px; font-size: 0.98rem; border-radius: 12px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 800; font-style: italic; text-transform: uppercase; }
+    button.nav.active { background: linear-gradient(135deg, #2563eb, #0ea5e9); border-color: #7dd3fc; color: #fff; }
+
+    main { padding: 0 16px 28px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-top: 12px; animation: cardIn 0.22s ease both; }
+    body.compact .card { padding: 10px; margin-top: 8px; }
+    body.compact .cal-day { padding: 5px 0; }
+
+    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .cal-header button { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); border-radius: 8px; padding: 6px 12px; font-weight: 800; }
+    .cal-title { font-weight: 800; font-style: italic; text-transform: uppercase; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; text-align: center; }
+    .cal-day { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 0; font-size: 0.92rem; font-weight: 700; color: var(--text); }
+    .cal-day.empty { background: transparent; border-color: transparent; cursor: default; }
+    .cal-day.selected { background: linear-gradient(135deg, #2563eb, #06b6d4); border-color: #7dd3fc; color: #fff; font-weight: 900; }
+    .dot { width: 6px; height: 6px; background: var(--ok); border-radius: 50%; margin: 4px auto 0; }
+    .selected .dot { background: #fff; }
+    body.hide-dots .dot { display: none; }
+
+    input { width: 100%; box-sizing: border-box; padding: 11px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 0.95rem; }
+    button.add { width: 100%; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, #059669, #10b981); border: 1px solid #6ee7b7; color: #fff; font-size: 1rem; font-weight: 900; font-style: italic; text-transform: uppercase; }
+
+    .sheet-builder { margin-top: 10px; background: var(--surface); border: 1px solid #38bdf8; border-radius: 12px; padding: 12px; }
+    .builder-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 8px; }
+    .builder-add-btn { padding: 11px 14px; border-radius: 9px; border: none; background: linear-gradient(135deg, #2563eb, #0ea5e9); color: #fff; font-weight: 900; text-transform: uppercase; font-size: 0.84rem; }
+    .draft-list { list-style: none; padding: 0; margin: 10px 0 0; }
+    .draft-list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border); margin-top: 6px; }
+    .timer-toggle-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--border); margin-top: 10px; }
+    .mini-cfg-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+    .mini-cfg-grid label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; font-weight: 800; display: block; }
+    .mini-cfg-grid input { padding: 7px 6px; margin-top: 3px; font-size: 0.84rem; text-align: center; }
+
+    .preset-card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; }
+    .preset-title { font-weight: 900; font-style: italic; text-transform: uppercase; margin: 0 0 10px; color: #3b82f6; display: flex; justify-content: space-between; align-items: center; }
+    .ex-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .ex-chip { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+    .ex-chip strong { display: block; font-size: 0.86rem; }
+    .ex-chip small { display: block; font-size: 0.74rem; color: #10b981; margin-top: 2px; }
+    .ex-chip span { display: block; font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+    .preset-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    button.load-btn { width: 100%; padding: 12px; border-radius: 9px; border: none; background: linear-gradient(135deg, #2563eb, #3b82f6); color: #fff; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 0.9rem; }
+    button.run-btn { width: 100%; padding: 12px; border-radius: 9px; border: none; background: linear-gradient(135deg, #059669, #10b981); color: #fff; font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 0.9rem; }
+    button.del { background: transparent; border: none; color: #ef4444; font-size: 1rem; font-weight: 900; padding: 0 6px; }
+    .date-label { font-size: 0.85rem; color: var(--muted); margin: 0 0 8px; }
+    .toast { display: none; margin-top: 10px; padding: 9px 12px; border-radius: 9px; background: #052e16; border: 1px solid #10b981; color: #bbf7d0; font-size: 0.88rem; font-weight: 700; }
+    .toast.err { background: #450a0a; border-color: #ef4444; color: #fecaca; }
+
+    .settings-divider { font-size: 0.76rem; color: #3b82f6; text-transform: uppercase; font-weight: 900; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--border); }
+    .setting-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 11px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; margin-top: 7px; }
+    .setting-name { font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 0.94rem; }
+    .setting-desc { font-size: 0.8rem; color: var(--muted); margin-top: 2px; }
+    .toggle-btn { min-width: 88px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--border-strong); font-weight: 900; text-transform: uppercase; font-size: 0.82rem; background: var(--surface-2); color: var(--text); }
+    .toggle-btn.on { background: linear-gradient(135deg, #059669, #34d399); border-color: #6ee7b7; color: #fff; }
+    .action-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .sec-btn { padding: 11px 8px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 800; font-style: italic; text-transform: uppercase; font-size: 0.8rem; }
+    .sec-btn.warn { border-color: #ef4444; background: #450a0a; color: #fecaca; }
+
+    .account-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .account-row { display: flex; gap: 8px; align-items: center; }
+    .account-btn { flex: 1; display: flex; justify-content: space-between; align-items: center; padding: 11px 13px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 800; }
+    .account-btn.active { border-color: #34d399; background: linear-gradient(135deg, #064e3b, #172554); color: #fff; }
+    .account-badge { font-size: 0.72rem; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: rgba(52,211,153,0.2); color: #6ee7b7; font-weight: 900; }
+
+    .timer-stage { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px 14px 16px; text-align: center; }
+    .timer-stage.running { animation: stageAura 2.4s ease-in-out infinite; }
+    .phase-pill { display: inline-block; padding: 5px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 900; text-transform: uppercase; }
+    .phase-pill.prep { background: #422006; color: #fde047; border: 1px solid #eab308; }
+    .phase-pill.work { background: #064e3b; color: #6ee7b7; border: 1px solid #10b981; animation: pillPulse 1.8s ease-in-out infinite; }
+    .phase-pill.rest { background: #172554; color: #93c5fd; border: 1px solid #3b82f6; }
+    .phase-pill.cycle-rest { background: #2e1065; color: #d8b4fe; border: 1px solid #a855f7; }
+    .phase-pill.done { background: #2e1065; color: #e9d5ff; border: 1px solid #a855f7; }
+    .big-clock { font-size: 4.5rem; font-weight: 900; font-style: italic; margin: 10px 0 4px; line-height: 0.95; }
+    .big-clock.work { color: #10b981; } .big-clock.rest { color: #3b82f6; } .big-clock.prep { color: #eab308; } .big-clock.cycle-rest { color: #a855f7; }
+    .progress-track { width: 100%; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; margin: 10px auto 8px; max-width: 340px; }
+    .progress-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #10b981, #38bdf8); transition: width 0.35s linear; }
+    .timer-meta { font-size: 0.84rem; color: var(--muted); font-weight: 700; }
+    .timer-ex-bar { display: none; align-items: center; justify-content: center; gap: 10px; margin: 12px auto 4px; padding: 8px 10px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border-strong); max-width: 320px; text-align: left; }
+    .timer-ex-bar.show { display: flex; }
+    canvas#mini-motion-canvas { width: 92px; height: 54px; border-radius: 8px; border: 1px solid var(--border-strong); flex-shrink: 0; }
+    .timer-ex-bar.no-preview canvas#mini-motion-canvas { display: none; }
+    .timer-ex-label { font-size: 0.68rem; color: #0ea5e9; text-transform: uppercase; font-weight: 800; }
+    .timer-ex-name { font-size: 0.92rem; font-weight: 900; }
+    .timer-controls { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .timer-controls button { padding: 12px 8px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 900; font-style: italic; text-transform: uppercase; }
+    .timer-controls button.go { background: linear-gradient(135deg, #059669, #10b981); border-color: #6ee7b7; color: #fff; }
+    .cfg-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .cfg-field label { display: block; font-size: 0.76rem; color: var(--muted); text-transform: uppercase; font-weight: 800; margin-top: 6px; }
+    .cfg-mode-hint { font-size: 0.78rem; color: #eab308; font-weight: 800; margin-top: 6px; display: none; }
+    .cfg-mode-hint.show { display: block; }
+    .timer-choice-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .timer-choice-row { display: flex; gap: 6px; }
+    .timer-choice-btn { flex: 1; text-align: left; padding: 11px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 800; display: flex; justify-content: space-between; align-items: center; }
+    .timer-choice-btn.active { border-color: #38bdf8; background: linear-gradient(135deg, #172554, #1e3a8a); color: #fff; }
+    .timer-choice-del { padding: 0 12px; border-radius: 9px; border: 1px solid var(--border-strong); background: var(--surface-2); color: #ef4444; font-weight: 900; }
+
+    .session-screen { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 80; flex-direction: column; padding: 14px; overflow-y: auto; }
+    .session-screen.open { display: flex; }
+    .session-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .timer-btn { padding: 9px 13px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text); font-weight: 900; font-size: 0.86rem; text-transform: uppercase; }
+    .session-badge { padding: 5px 12px; border-radius: 999px; font-size: 0.8rem; font-weight: 900; text-transform: uppercase; }
+    .session-badge.ready { background: var(--surface-2); color: var(--text); border: 1px solid var(--border-strong); }
+    .session-badge.work { background: #064e3b; color: #6ee7b7; border: 1px solid #10b981; }
+    .session-badge.rest { background: #172554; color: #93c5fd; border: 1px solid #3b82f6; }
+    .session-stage { margin-top: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 14px; text-align: center; }
+    .canvas-frame { width: 100%; max-width: 440px; height: 225px; margin: 0 auto 10px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border-strong); }
+    canvas#motion-canvas { width: 100%; height: 100%; display: block; }
+    .session-ex-title { font-size: 1.32rem; font-weight: 900; font-style: italic; text-transform: uppercase; margin: 4px 0; }
+    .session-cue { font-size: 0.85rem; color: #10b981; font-weight: 700; min-height: 20px; }
+    .session-timers-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .session-timer-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; }
+    .session-timer-lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; font-weight: 800; }
+    .session-clock { font-size: 2.5rem; font-weight: 900; font-style: italic; margin: 2px 0 0; }
+    .session-clock.work { color: #10b981; } .session-clock.rest { color: #3b82f6; } .session-clock.total { color: var(--text); }
+    .session-next-banner { margin-top: 10px; min-height: 28px; display: flex; align-items: center; justify-content: center; }
+    .session-next-alert { display: inline-block; padding: 6px 14px; border-radius: 999px; background: rgba(245,158,11,0.18); border: 1px solid #f59e0b; color: #d97706; font-weight: 900; font-size: 0.92rem; text-transform: uppercase; animation: nextBlink 0.75s ease-in-out infinite; }
+    body:not(.theme-light) .session-next-alert { color: #fde68a; }
+    .session-controls { display: grid; grid-template-columns: 1.35fr 1.35fr 0.72fr; gap: 8px; margin-top: 12px; }
+    .session-controls button { border-radius: 12px; font-weight: 900; font-style: italic; text-transform: uppercase; border: 1px solid transparent; }
+    .btn-sess-start { padding: 16px 10px; font-size: 1.04rem; background: linear-gradient(135deg, #059669, #10b981); border-color: #6ee7b7; color: #fff; }
+    .btn-sess-start.selected { background: linear-gradient(135deg, #4b6359, #64746b); border-color: #94a3b8; color: #e2e8f0; }
+    .btn-sess-start.resume { background: linear-gradient(135deg, #34d399, #86efac); border-color: #dcfce7; color: #052e16; box-shadow: 0 0 18px rgba(134,239,172,0.55); }
+    .btn-sess-pause { padding: 16px 10px; font-size: 1.04rem; background: linear-gradient(135deg, #c2410c, #ea580c); border-color: #fdba74; color: #fff7ed; }
+    .btn-sess-pause.active { background: linear-gradient(135deg, #f59e0b, #fbbf24); border-color: #fef08a; color: #1c1917; }
+    .btn-sess-reset { padding: 12px 6px; font-size: 0.78rem; background: #7f1d1d; border-color: #f87171; color: #fecaca; }
+    .session-queue { margin-top: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+    .session-queue-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 11px; border-radius: 8px; margin-top: 6px; background: var(--surface); border: 1px solid var(--border); }
+    .session-queue-item.current { border-color: #38bdf8; background: #172554; color: #fff; font-weight: 800; }
+    .session-queue-item.done { opacity: 0.55; text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <div id="intro-splash" class="intro-splash">
+    <div class="intro-card">
+      <div class="intro-bolt">MF</div>
+      <div style="font-size:0.78rem;font-weight:900;letter-spacing:0.2em;color:#10b981;text-transform:uppercase;">MyFit</div>
+      <h2 id="intro-title" class="intro-title">Benvenuto Vladislav</h2>
+      <p id="intro-sub" class="intro-sub">Pronto a spingere sul ritmo di oggi?</p>
+      <button id="intro-btn" type="button" class="intro-start-btn" onclick="dismissIntro()">Inizia ›</button>
+    </div>
+  </div>
+
+  <header>
+    <button type="button" class="icon-btn" onclick="toggleDrawer(true)" aria-label="Menu">☰</button>
+    <h1 id="hdr-title">Menu Principale</h1>
+    <div class="hdr-right">
+      <button id="hdr-home-btn" type="button" class="home-hdr-btn" style="display:none;" onclick="goMainMenu()">⌂ Menu</button>
+      <button type="button" class="icon-btn account-icon-btn" onclick="openAccountModal(true)" aria-label="Account">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6" /><path d="M5 20c0-3.5 3.1-5.8 7-5.8s7 2.3 7 5.8" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <div id="drawer-backdrop" class="drawer-backdrop" onclick="toggleDrawer(false)"></div>
+  <aside id="drawer" class="drawer">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong id="drawer-hdr" style="font-style:italic;text-transform:uppercase;">Navigazione</strong>
+      <button type="button" class="icon-btn" onclick="toggleDrawer(false)">✕</button>
+    </div>
+    <div id="drawer-lbl" class="drawer-title">Menu</div>
+    <button id="d-home" type="button" class="drawer-btn" onclick="goMainMenu()">Menu principale</button>
+    <button id="d-presets" type="button" class="drawer-btn" onclick="openView('presets')">Schede precompilate</button>
+    <button id="d-my-sheets" type="button" class="drawer-btn" onclick="openView('my-sheets')">Le mie schede</button>
+    <button id="d-settings" type="button" class="drawer-btn" onclick="openView('settings')">Impostazioni</button>
+  </aside>
+
+  <div id="account-modal" class="modal-backdrop" onclick="if(event.target===this)openAccountModal(false)">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 id="acc-title" style="margin:0;">Account locali</h2>
+        <button type="button" class="icon-btn" style="width:34px;height:34px;font-size:1rem;" onclick="openAccountModal(false)">✕</button>
+      </div>
+      <div class="builder-row">
+        <input id="account-name-input" placeholder="Nuovo nome" />
+        <button id="acc-create-btn" type="button" class="builder-add-btn" onclick="createAccount()">Crea</button>
+      </div>
+      <div id="account-list" class="account-list"></div>
+      <div id="toast-accounts" class="toast"></div>
+    </div>
+  </div>
+
+  <div id="top-menu" class="menu">
+    <button id="btn-w" type="button" class="nav active" onclick="openView('workout')">Allenamento</button>
+    <button id="btn-t" type="button" class="nav" onclick="openView('timer')">Timer</button>
+  </div>
+
+  <main>
+    <div id="cal-card" class="card">
+      <div class="cal-header">
+        <button type="button" onclick="changeMonth(-1)">‹</button>
+        <div id="cal-title" class="cal-title"></div>
+        <button type="button" onclick="changeMonth(1)">›</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+
+    <div id="sec-workout" class="card">
+      <button id="btn-create-sheet" type="button" class="add" onclick="toggleSheetBuilder()">Crea la tua scheda di esercizi</button>
+      <div id="sheet-builder" class="sheet-builder" style="display:none;">
+        <input id="draft-sheet-name" placeholder="Nome della scheda" />
+        <div class="builder-row">
+          <input id="draft-exercise-input" placeholder="Es. Squat 4x15" onkeydown="if(event.key==='Enter'){event.preventDefault();addDraftExercise();}" />
+          <button id="btn-add-ex" type="button" class="builder-add-btn" onclick="addDraftExercise()">Aggiungi</button>
+        </div>
+        <ul id="draft-exercises-list" class="draft-list"></ul>
+        <div class="timer-toggle-row">
+          <span id="lbl-put-timer" style="font-size:0.9rem;font-weight:900;text-transform:uppercase;">Metti nel timer</span>
+          <button id="draft-timer-toggle" type="button" class="toggle-btn" onclick="toggleDraftTimer()">OFF</button>
+        </div>
+        <div id="draft-timer-cfg" class="mini-cfg-grid" style="display:none;">
+          <div><label id="lbl-d-prep">Prep</label><input id="draft-prep" type="number" min="0" max="600" value="5" /></div>
+          <div><label id="lbl-d-work">Work</label><input id="draft-work" type="number" min="1" max="600" value="40" /></div>
+          <div><label id="lbl-d-rest">Rest</label><input id="draft-rest" type="number" min="0" max="600" value="20" /></div>
+          <div><label id="lbl-d-rep">Rep</label><input id="draft-repeats" type="number" min="1" max="50" value="1" /></div>
+        </div>
+        <div class="preset-actions">
+          <button id="btn-save-sheet" type="button" class="run-btn" onclick="saveDraftSheet()">Salva scheda</button>
+          <button id="btn-close-sheet" type="button" class="sec-btn" onclick="toggleSheetBuilder(false)">Chiudi</button>
+        </div>
+      </div>
+      <div id="toast-workout" class="toast"></div>
+    </div>
+
+    <div id="sec-timer" style="display:none">
+      <div class="card">
+        <h2 id="t-sec-title">Timer a intervalli</h2>
+        <div id="timer-stage" class="timer-stage">
+          <span id="t-phase-pill" class="phase-pill prep">PREPARAZIONE</span>
+          <div id="t-clock" class="big-clock prep">00:05</div>
+          <div class="progress-track"><div id="t-progress" class="progress-fill"></div></div>
+          <div id="t-meta" class="timer-meta"></div>
+          <div id="timer-ex-bar" class="timer-ex-bar">
+            <canvas id="mini-motion-canvas" width="184" height="108"></canvas>
+            <div>
+              <div id="timer-ex-label" class="timer-ex-label">ESERCIZIO</div>
+              <div id="timer-ex-name" class="timer-ex-name"></div>
+            </div>
+          </div>
+          <div class="timer-controls">
+            <button type="button" class="go" id="btn-t-start" onclick="toggleIntervalTimer()">Avvia</button>
+            <button type="button" id="btn-t-reset" onclick="resetIntervalTimer()">Reset</button>
+            <button type="button" id="btn-t-skip" onclick="skipIntervalPhase()">Avanti ›</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 id="t-cfg-title">Crea o modifica timer</h2>
+        <div id="cfg-mode-hint" class="cfg-mode-hint"></div>
+        <div class="cfg-field"><label id="lbl-cfg-name" for="cfg-name">Nome impostazione</label><input id="cfg-name" type="text" /></div>
+        <div class="cfg-grid">
+          <div class="cfg-field"><label id="lbl-cfg-prep" for="cfg-prep">Prep (s)</label><input id="cfg-prep" type="number" min="0" max="600" /></div>
+          <div class="cfg-field"><label id="lbl-cfg-work" for="cfg-work">Lavoro (s)</label><input id="cfg-work" type="number" min="1" max="600" /></div>
+          <div class="cfg-field"><label id="lbl-cfg-rest" for="cfg-rest">Pausa (s)</label><input id="cfg-rest" type="number" min="0" max="600" /></div>
+          <div class="cfg-field"><label id="lbl-cfg-cycle-rest" for="cfg-cycle-rest">Pausa cicli (s)</label><input id="cfg-cycle-rest" type="number" min="0" max="600" /></div>
+          <div class="cfg-field"><label id="lbl-cfg-cycles" for="cfg-cycles">Cicli</label><input id="cfg-cycles" type="number" min="1" max="100" /></div>
+          <div class="cfg-field"><label id="lbl-cfg-repeats" for="cfg-repeats">Ripetizioni</label><input id="cfg-repeats" type="number" min="1" max="50" /></div>
+        </div>
+        <div class="preset-actions">
+          <button type="button" class="run-btn" id="btn-t-save" onclick="saveCurrentTimerPreset()">Salva impostazione</button>
+          <button type="button" class="load-btn" id="btn-t-new" onclick="startNewTimerDraft()">Crea nuova</button>
+        </div>
+        <div id="toast-timer" class="toast"></div>
+      </div>
+
+      <div class="card">
+        <h2 id="t-choose-title">Scegli timer</h2>
+        <div id="timer-choice-list" class="timer-choice-list"></div>
+      </div>
+
+      <div class="card">
+        <h2 id="t-pick-title">Scegli allenamento</h2>
+        <div class="preset-title" id="pick-workout-title"></div>
+        <div class="ex-grid" id="pick-workout-chips"></div>
+        <div class="preset-actions">
+          <button type="button" class="load-btn" id="btn-apply-bw" onclick="applyBodyweightTimerToPreset()">Applica tempi scheda</button>
+          <button type="button" class="run-btn" id="btn-open-sess" onclick="openSession()">Apri scheda</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="sec-presets" class="card" style="display:none">
+      <h2 id="presets-title">Schede precompilate</h2>
+      <p id="lbl-p" class="date-label"></p>
+      <div id="presets-container"></div>
+      <div id="toast-presets" class="toast"></div>
+    </div>
+
+    <div id="sec-my-sheets" class="card" style="display:none">
+      <h2 id="my-sheets-title">Le mie schede</h2>
+      <p id="lbl-my-sheets" class="date-label"></p>
+      <div id="my-sheets-container"></div>
+      <div id="toast-my-sheets" class="toast"></div>
+    </div>
+
+    <div id="sec-settings" class="card" style="display:none">
+      <h2 id="set-title">Impostazioni</h2>
+
+      <div id="set-div-general" class="settings-divider">Lingua e aspetto</div>
+      <div class="setting-row">
+        <div><div id="set-lang-name" class="setting-name">Lingua</div><div id="set-lang-desc" class="setting-desc">Italiano / Русский</div></div>
+        <button id="t-lang" type="button" class="toggle-btn on" onclick="toggleLang()">IT</button>
+      </div>
+      <div class="setting-row">
+        <div><div id="set-theme-name" class="setting-name">Tema</div><div id="set-theme-desc" class="setting-desc">Chiaro o scuro</div></div>
+        <button id="t-theme" type="button" class="toggle-btn" onclick="toggleTheme()">SCURO</button>
+      </div>
+      <div class="setting-row"><div><div id="set-intro-name" class="setting-name">Intro di benvenuto</div></div><button id="t-showIntro" type="button" class="toggle-btn" onclick="toggleSetting('showIntro')">ON</button></div>
+      <div class="setting-row"><div><div id="set-bg-name" class="setting-name">Sfondo dinamico</div></div><button id="t-dynamicBg" type="button" class="toggle-btn" onclick="toggleSetting('dynamicBg')">ON</button></div>
+      <div class="setting-row"><div><div id="set-fx-name" class="setting-name">Effetti luminosi</div></div><button id="t-fx" type="button" class="toggle-btn" onclick="toggleSetting('fx')">ON</button></div>
+      <div class="setting-row"><div><div id="set-compact-name" class="setting-name">Modalità compatta</div></div><button id="t-compact" type="button" class="toggle-btn" onclick="toggleSetting('compact')">OFF</button></div>
+
+      <div id="set-div-audio" class="settings-divider">Audio e timer</div>
+      <div class="setting-row"><div><div id="set-music-name" class="setting-name">Musica (126 BPM)</div></div><button id="t-music" type="button" class="toggle-btn" onclick="toggleMusic()">OFF</button></div>
+      <div class="setting-row"><div><div id="set-beep-name" class="setting-name">Bip</div></div><button id="t-beep" type="button" class="toggle-btn" onclick="toggleSetting('beep')">ON</button></div>
+      <div class="setting-row"><div><div id="set-vib-name" class="setting-name">Vibrazione</div></div><button id="t-vibration" type="button" class="toggle-btn" onclick="toggleSetting('vibration')">ON</button></div>
+      <div class="setting-row"><div><div id="set-cd-name" class="setting-name">Conto alla rovescia</div></div><button id="t-countdown" type="button" class="toggle-btn" onclick="toggleSetting('countdown')">ON</button></div>
+      <div class="setting-row"><div><div id="set-dots-name" class="setting-name">Pallini calendario</div></div><button id="t-dots" type="button" class="toggle-btn" onclick="toggleSetting('dots')">ON</button></div>
+      <div class="setting-row"><div><div id="set-del-name" class="setting-name">Conferma eliminazione</div></div><button id="t-confirmDelete" type="button" class="toggle-btn" onclick="toggleSetting('confirmDelete')">OFF</button></div>
+
+      <div class="action-row">
+        <button id="btn-exp" type="button" class="sec-btn" onclick="exportBackup()">Esporta</button>
+        <button id="btn-imp" type="button" class="sec-btn" onclick="document.getElementById('file-import').click()">Importa</button>
+        <button id="btn-rst" type="button" class="sec-btn warn" onclick="resetSettings()">Reset</button>
+      </div>
+      <input id="file-import" type="file" accept="application/json" style="display:none" onchange="importBackup(event)" />
+      <div id="toast-settings" class="toast"></div>
+    </div>
+  </main>
+
+  <section id="session-screen" class="session-screen">
+    <div class="session-top">
+      <span id="session-badge" class="session-badge ready">PRONTO</span>
+      <span id="session-counter" style="font-size:0.86rem;color:var(--muted);font-weight:900;">1/5</span>
+      <button id="btn-exit-sess" type="button" class="timer-btn" onclick="goMainMenu()">⌂ Menu</button>
+    </div>
+    <div class="session-stage">
+      <div class="canvas-frame"><canvas id="motion-canvas" width="440" height="225"></canvas></div>
+      <div id="session-ex-title" class="session-ex-title"></div>
+      <div id="session-cue" class="session-cue"></div>
+      <div class="session-timers-row">
+        <div class="session-timer-box"><div id="session-phase-label" class="session-timer-lbl">Esercizio</div><div id="session-clock" class="session-clock work">00:40</div></div>
+        <div class="session-timer-box"><div id="session-total-lbl" class="session-timer-lbl">Totale scheda</div><div id="session-total-clock" class="session-clock total">04:55</div></div>
+      </div>
+      <div id="session-next-banner" class="session-next-banner"></div>
+    </div>
+    <div class="session-controls">
+      <button id="btn-sess-start" type="button" class="btn-sess-start" onclick="startSessionRun()">Avvia</button>
+      <button id="btn-sess-pause" type="button" class="btn-sess-pause" onclick="pauseSessionRun()">Metti in pausa</button>
+      <button id="btn-sess-reset" type="button" class="btn-sess-reset" onclick="restartSession()">Ricomincia</button>
+    </div>
+    <div class="session-queue">
+      <div id="session-queue-lbl" style="font-size:0.82rem;color:var(--muted);text-transform:uppercase;font-weight:800;">Esercizi della scheda</div>
+      <div id="session-queue-list"></div>
+    </div>
+  </section>
+
+  <script>
+    const APP_VERSION = 'v9';
+    const I18N = {
+      it: {
+        header: 'Menu Principale', navW: 'Allenamento', navT: 'Timer', homeBtn: '⌂ Menu', homeDrawer: 'Menu principale',
+        drawerHdr: 'Navigazione', drawerLbl: 'Menu', accTitle: 'Account locali', accPlaceholder: 'Nuovo nome', accCreate: 'Crea',
+        presets: 'Schede precompilate', mySheets: 'Le mie schede', settings: 'Impostazioni',
+        setDivGen: 'Lingua e aspetto', setDivAudio: 'Audio e timer',
+        langName: 'Lingua', langDesc: 'Italiano / Русский', themeName: 'Tema', themeDesc: 'Chiaro o scuro',
+        setIntro: 'Intro di benvenuto', setBg: 'Sfondo dinamico', setFx: 'Effetti luminosi', setCompact: 'Modalità compatta',
+        setMusic: 'Musica (126 BPM)', setBeep: 'Bip', setVib: 'Vibrazione', setCd: 'Conto alla rovescia', setDots: 'Pallini calendario', setDel: 'Conferma eliminazione',
+        expBtn: 'Esporta', impBtn: 'Importa', rstBtn: 'Reset',
+        introSub: 'Pronto a spingere sul ritmo di oggi?', introBtn: 'Inizia ›', welcome: n => `Benvenuto ${n}`,
+        createSheet: 'Crea la tua scheda di esercizi', sheetNamePh: 'Nome della scheda', exPh: 'Es. Squat 4x15',
+        saveSheet: 'Salva scheda', close: 'Chiudi', add: 'Aggiungi', putTimer: 'Metti nel timer',
+        timerSec: 'Timer a intervalli', timerCfg: 'Crea o modifica timer', timerChoose: 'Scegli timer', timerPick: 'Scegli allenamento',
+        cfgName: 'Nome impostazione', cfgPrep: 'Prep (s)', cfgWork: 'Lavoro (s)', cfgRest: 'Pausa (s)', cfgCycleRest: 'Pausa cicli (s)', cfgCycles: 'Cicli', cfgRepeats: 'Ripetizioni',
+        cfgSave: 'Salva impostazione', cfgNew: 'Crea nuova', cfgHint: 'Modalità nuova impostazione: inserisci un nome e salva.',
+        exLabel: 'ESERCIZIO', nextStep: 'Avanti ›',
+        start: 'Avvia', resume: 'Riprendi', pause: 'Metti in pausa', pauseShort: 'Pausa', restart: 'Ricomincia', reset: 'Reset',
+        ready: 'PRONTO', paused: 'IN PAUSA', running: 'IN CORSO', rest: 'PAUSA', done: 'COMPLETATO',
+        phasePrep: 'PREPARAZIONE', phaseWork: 'LAVORO', phaseRest: 'PAUSA', phaseCycleRest: 'PAUSA CICLI',
+        sessPhaseLbl: 'Esercizio', sessTotalLbl: 'Totale scheda', sessQueueLbl: 'Esercizi della scheda',
+        nextPrefix: 'Prossimo', calDest: 'Destinazione calendario', noSheets: 'Non hai ancora creato nessuna scheda.',
+        useTimer: 'Usa nel timer', toCal: 'In calendario', openSheet: 'Apri scheda', applyTimes: 'Applica tempi scheda',
+        themeDark: 'SCURO', themeLight: 'CHIARO',
+        sheetErr: 'Nome ed esercizi obbligatori.', sheetOk: n => `Salvata: ${n}`,
+        exportOk: 'Backup JSON esportato.', importOk: 'Backup JSON importato.', resetOk: 'Impostazioni ripristinate.',
+        presetName: 'Corpo libero — Circuito completo',
+        items: [
+          { title: 'Squat a corpo libero', muscle: 'Quadricipiti e glutei', cue: 'Bacino indietro, busto stabile' },
+          { title: 'Piegamenti / Push-up', muscle: 'Petto, tricipiti, core', cue: 'Tronco allineato, gomiti a 45°' },
+          { title: 'Affondi indietro', muscle: 'Glutei e femorali', cue: 'Passo indietro controllato' },
+          { title: 'Plank', muscle: 'Core profondo', cue: 'Bacino neutro' },
+          { title: 'Burpee', muscle: 'Full body', cue: 'Ritmo fluido' }
+        ]
+      },
+      ru: {
+        header: 'Главное меню', navW: 'Тренировка', navT: 'Таймер', homeBtn: '⌂ Меню', homeDrawer: 'Главное меню',
+        drawerHdr: 'Навигация', drawerLbl: 'Меню', accTitle: 'Локальные профили', accPlaceholder: 'Новое имя', accCreate: 'Создать',
+        presets: 'Готовые программы', mySheets: 'Мои программы', settings: 'Настройки',
+        setDivGen: 'Язык и оформление', setDivAudio: 'Звук и таймер',
+        langName: 'Язык', langDesc: 'Italiano / Русский', themeName: 'Тема', themeDesc: 'Светлая или тёмная',
+        setIntro: 'Экран приветствия', setBg: 'Динамичный фон', setFx: 'Световые эффекты', setCompact: 'Компактный режим',
+        setMusic: 'Музыка (126 BPM)', setBeep: 'Сигнал', setVib: 'Вибрация', setCd: 'Обратный отсчёт', setDots: 'Точки в календаре', setDel: 'Подтверждение удаления',
+        expBtn: 'Экспорт', impBtn: 'Импорт', rstBtn: 'Сброс',
+        introSub: 'Готовы задать темп сегодня?', introBtn: 'Начать ›', welcome: n => `Добро пожаловать, ${n}`,
+        createSheet: 'Создать программу упражнений', sheetNamePh: 'Название программы', exPh: 'Напр. Приседания 4x15',
+        saveSheet: 'Сохранить', close: 'Закрыть', add: 'Добавить', putTimer: 'В таймер',
+        timerSec: 'Интервальный таймер', timerCfg: 'Создать или изменить таймер', timerChoose: 'Выбрать таймер', timerPick: 'Выбрать тренировку',
+        cfgName: 'Название настройки', cfgPrep: 'Подготовка (с)', cfgWork: 'Работа (с)', cfgRest: 'Отдых (с)', cfgCycleRest: 'Отдых циклов (с)', cfgCycles: 'Циклы', cfgRepeats: 'Повторы',
+        cfgSave: 'Сохранить настройку', cfgNew: 'Создать новый', cfgHint: 'Режим создания: введите название и нажмите «Сохранить».',
+        exLabel: 'УПРАЖНЕНИЕ', nextStep: 'Далее ›',
+        start: 'Старт', resume: 'Продолжить', pause: 'Пауза', pauseShort: 'Пауза', restart: 'Заново', reset: 'Сброс',
+        ready: 'ГОТОВО', paused: 'ПАУЗА', running: 'ИДЁТ', rest: 'ОТДЫХ', done: 'ЗАВЕРШЕНО',
+        phasePrep: 'ПОДГОТОВКА', phaseWork: 'РАБОТА', phaseRest: 'ОТДЫХ', phaseCycleRest: 'ОТДЫХ ЦИКЛОВ',
+        sessPhaseLbl: 'Упражнение', sessTotalLbl: 'Всего', sessQueueLbl: 'Список упражнений',
+        nextPrefix: 'Далее', calDest: 'Дата календаря', noSheets: 'У вас пока нет созданных программ.',
+        useTimer: 'В таймер', toCal: 'В календарь', openSheet: 'Открыть', applyTimes: 'Применить время',
+        themeDark: 'ТЁМНАЯ', themeLight: 'СВЕТЛАЯ',
+        sheetErr: 'Укажите название и упражнения.', sheetOk: n => `Сохранено: ${n}`,
+        exportOk: 'Резервная копия JSON сохранена.', importOk: 'Резервная копия JSON загружена.', resetOk: 'Настройки сброшены.',
+        presetName: 'Собственный вес — Полный круг',
+        items: [
+          { title: 'Приседания без веса', muscle: 'Квадрицепсы и ягодицы', cue: 'Таз назад, корпус ровно' },
+          { title: 'Отжимания от пола', muscle: 'Грудь, трицепс, кор', cue: 'Ровная линия, локти 45°' },
+          { title: 'Выпады назад', muscle: 'Ягодицы и бёдра', cue: 'Контролируемый шаг назад' },
+          { title: 'Планка', muscle: 'Глубокий кор', cue: 'Нейтральный таз' },
+          { title: 'Бёрпи', muscle: 'Всё тело', cue: 'Плавный темп' }
+        ]
+      }
+    };
+
+    const BODYWEIGHT_BASE = [
+      { kind: 'squat', workSec: 40, restSec: 20 },
+      { kind: 'pushup', workSec: 35, restSec: 20 },
+      { kind: 'lunge', workSec: 40, restSec: 20 },
+      { kind: 'plank', workSec: 40, restSec: 20 },
+      { kind: 'burpee', workSec: 30, restSec: 25 }
+    ];
+    const getBodyweightPreset = () => ({
+      name: T().presetName, prepSec: 5, workSec: 40, restSec: 20, cycleRestSec: 30, cycles: 5, repeats: 1,
+      items: BODYWEIGHT_BASE.map((b, i) => ({ ...b, ...T().items[i] }))
+    });
+
+    const DEFAULT_SETTINGS = { lang: 'it', theme: 'dark', showIntro: true, beep: true, music: false, vibration: true, countdown: true, confirmDelete: false, dynamicBg: true, fx: true, compact: false, dots: true };
+    const DEFAULT_TIMERS = { activeId: 'tabata', presets: [{ id: 'tabata', name: 'Tabata', prepSec: 5, workSec: 20, restSec: 15, cycleRestSec: 30, cycles: 5, repeats: 1, linkedWorkout: false, linkedSheetId: null }] };
+    const DEFAULT_PROFILES = { activeId: 'acc_vladislav', accounts: [{ id: 'acc_vladislav', name: 'Vladislav' }] };
+
+    const loadJSON = (k, fb) => { try { const v = JSON.parse(localStorage.getItem(k)); return v && typeof v === 'object' ? v : fb; } catch (_) { return fb; } };
+    const saveJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+    const pad = n => String(n).padStart(2, '0');
+    const fmtClock = s => `${pad(Math.floor(Math.max(0, s) / 60))}:${pad(Math.max(0, s) % 60)}`;
+    const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    const T = () => I18N[settings.lang] || I18N.it;
+
+    let settings = { ...DEFAULT_SETTINGS, ...loadJSON('fitmenu_settings_v1', {}) };
+    let profilesStore = loadJSON('fitmenu_profiles_v1', DEFAULT_PROFILES);
+    if (!Array.isArray(profilesStore.accounts) || !profilesStore.accounts.length) profilesStore = structuredClone(DEFAULT_PROFILES);
+    let customSheets = loadJSON('fitmenu_custom_sheets_v1', []); if (!Array.isArray(customSheets)) customSheets = [];
+    let timersStore = loadJSON('fitmenu_timers_v1', DEFAULT_TIMERS);
+    if (!Array.isArray(timersStore.presets) || !timersStore.presets.length) timersStore = structuredClone(DEFAULT_TIMERS);
+    let calendarData = loadJSON('fitmenu_v2', {});
+
+    const getAccount = () => profilesStore.accounts.find(a => a.id === profilesStore.activeId) || profilesStore.accounts[0];
+    const getTimerPreset = () => timersStore.presets.find(p => p.id === timersStore.activeId) || timersStore.presets[0];
+    const showToast = (id, msg, err = false) => { const el = document.getElementById(id); if (!el) return; el.textContent = msg; el.classList.toggle('err', err); el.style.display = 'block'; };
+
+    if (localStorage.getItem('fitmenu_app_version') !== APP_VERSION) {
+      localStorage.setItem('fitmenu_app_version', APP_VERSION);
+      if (!location.search.includes('v=')) {
+        const u = new URL(location.href); u.searchParams.set('v', APP_VERSION); location.replace(u.toString());
+      }
+    }
+
+    let audioCtx = null, masterGain = null, musicTimer = null, musicStep = 0;
+    function ensureAudio() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!audioCtx) { audioCtx = new AC(); masterGain = audioCtx.createGain(); masterGain.gain.value = 0.1; masterGain.connect(audioCtx.destination); }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+    function playBeep(type) {
+      if (!settings.beep) return;
+      try {
+        const ctx = ensureAudio(); if (!ctx) return;
+        const osc = ctx.createOscillator(), g = ctx.createGain();
+        osc.frequency.value = type === 'work' ? 840 : type === 'tick' ? 660 : 480;
+        g.gain.setValueAtTime(0.15, ctx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+        osc.connect(g); g.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.2);
+      } catch (_) {}
+    }
+    function toggleMusic() {
+      settings.music = !settings.music;
+      clearInterval(musicTimer); musicTimer = null;
+      if (settings.music) { ensureAudio(); musicTimer = setInterval(() => { musicStep++; if (musicStep % 4 === 0) playBeep('tick'); }, 476); }
+      persistAndRender();
+    }
+
+    function toggleSetting(k) { settings[k] = !settings[k]; persistAndRender(); }
+    function toggleTheme() { settings.theme = settings.theme === 'light' ? 'dark' : 'light'; persistAndRender(); }
+    function toggleLang() { settings.lang = settings.lang === 'it' ? 'ru' : 'it'; document.documentElement.lang = settings.lang; persistAndRender(); }
+    function resetSettings() { settings.music = false; clearInterval(musicTimer); settings = { ...DEFAULT_SETTINGS }; persistAndRender(); showToast('toast-settings', T().resetOk); }
+
+    function openAccountModal(open) { document.getElementById('account-modal').classList.toggle('open', open); renderAccounts(); }
+    function createAccount() { const inp = document.getElementById('account-name-input'), name = inp.value.trim(); if (!name) return; const id = 'acc_' + Date.now(); profilesStore.accounts.push({ id, name }); profilesStore.activeId = id; inp.value = ''; persistAndRender(); }
+    function switchAccount(id) { profilesStore.activeId = id; persistAndRender(); }
+    function deleteAccount(id) { if (profilesStore.accounts.length <= 1) return; if (settings.confirmDelete && !confirm('?')) return; profilesStore.accounts = profilesStore.accounts.filter(a => a.id !== id); if (profilesStore.activeId === id) profilesStore.activeId = profilesStore.accounts[0].id; persistAndRender(); }
+    function renderAccounts() {
+      const acc = getAccount();
+      document.getElementById('account-list').innerHTML = profilesStore.accounts.map(a => `<div class="account-row"><button type="button" class="account-btn ${a.id === acc.id ? 'active' : ''}" onclick="switchAccount('${a.id}')"><span>${a.name}</span>${a.id === acc.id ? '<span class="account-badge">OK</span>' : ''}</button>${profilesStore.accounts.length > 1 ? `<button type="button" class="timer-choice-del" onclick="deleteAccount('${a.id}')">✕</button>` : ''}</div>`).join('');
+    }
+
+    let draftOpen = false, draftExercises = [], draftAddToTimer = false;
+    function toggleSheetBuilder(force) { draftOpen = typeof force === 'boolean' ? force : !draftOpen; document.getElementById('sheet-builder').style.display = draftOpen ? 'block' : 'none'; renderDraftExercises(); }
+    function addDraftExercise() { const el = document.getElementById('draft-exercise-input'), v = el.value.trim(); if (!v) return; draftExercises.push(v); el.value = ''; renderDraftExercises(); }
+    function removeDraftExercise(i) { draftExercises.splice(i, 1); renderDraftExercises(); }
+    function renderDraftExercises() { document.getElementById('draft-exercises-list').innerHTML = draftExercises.map((e, i) => `<li><span>${i + 1}. ${e}</span><button type="button" class="del" onclick="removeDraftExercise(${i})">✕</button></li>`).join(''); }
+    function toggleDraftTimer() { draftAddToTimer = !draftAddToTimer; document.getElementById('draft-timer-cfg').style.display = draftAddToTimer ? 'grid' : 'none'; renderDraftTimerBtn(); }
+    function renderDraftTimerBtn() { const b = document.getElementById('draft-timer-toggle'); b.textContent = draftAddToTimer ? 'ON' : 'OFF'; b.classList.toggle('on', draftAddToTimer); }
+    function saveDraftSheet() {
+      const name = document.getElementById('draft-sheet-name').value.trim();
+      if (!name || !draftExercises.length) { showToast('toast-workout', T().sheetErr, true); return; }
+      const sheet = { id: 'cs_' + Date.now(), name, items: [...draftExercises], addToTimer: draftAddToTimer, prepSec: +document.getElementById('draft-prep').value || 0, workSec: +document.getElementById('draft-work').value || 40, restSec: +document.getElementById('draft-rest').value || 20, repeats: +document.getElementById('draft-repeats').value || 1 };
+      customSheets.unshift(sheet);
+      if (draftAddToTimer) applyCustomSheetToTimer(sheet.id, false);
+      draftExercises = []; draftAddToTimer = false; document.getElementById('draft-sheet-name').value = '';
+      toggleSheetBuilder(false); persistAndRender(); showToast('toast-workout', T().sheetOk(name));
+    }
+    function deleteCustomSheet(id) { if (settings.confirmDelete && !confirm('?')) return; customSheets = customSheets.filter(s => s.id !== id); persistAndRender(); }
+    function loadCustomSheetToCalendar(id) { const s = customSheets.find(x => x.id === id); if (!s) return; (calendarData[selectedDate] ||= { workout: [] }).workout.push(...s.items); persistAndRender(); showToast('toast-my-sheets', `${s.name} → ${selectedDate}`); }
+    function renderMySheets() {
+      document.getElementById('lbl-my-sheets').textContent = `${T().calDest}: ${selectedDate}`;
+      const wrap = document.getElementById('my-sheets-container');
+      if (!customSheets.length) { wrap.innerHTML = `<div class="preset-card" style="text-align:center;"><p class="date-label">${T().noSheets}</p><button type="button" class="run-btn" onclick="openView('workout');toggleSheetBuilder(true);">${T().createSheet}</button></div>`; return; }
+      wrap.innerHTML = customSheets.map(s => `<div class="preset-card"><div class="preset-title"><span>${s.name}</span><button type="button" class="del" onclick="deleteCustomSheet('${s.id}')">✕</button></div><div class="ex-grid">${s.items.map(e => `<div class="ex-chip"><strong>${e}</strong><small>${s.workSec}s / ${s.restSec}s</small></div>`).join('')}</div><div class="preset-actions"><button type="button" class="run-btn" onclick="applyCustomSheetToTimer('${s.id}', true)">${T().useTimer}</button><button type="button" class="load-btn" onclick="loadCustomSheetToCalendar('${s.id}')">${T().toCal}</button></div></div>`).join('');
+    }
+
+    let intervalRun = { running: false, phase: 'prep', cycle: 1, repeat: 1, remaining: getTimerPreset().prepSec, done: false };
+    let intervalHandle = null, isCreatingNewTimer = false;
+    function syncTimerToPreset(p) { clearInterval(intervalHandle); intervalHandle = null; const ph = p.prepSec > 0 ? 'prep' : 'work'; intervalRun = { running: false, phase: ph, cycle: 1, repeat: 1, remaining: ph === 'prep' ? p.prepSec : p.workSec, done: false }; }
+    function populateTimerForm() {
+      const p = getTimerPreset(), n = document.getElementById('cfg-name');
+      n.value = isCreatingNewTimer ? '' : p.name;
+      document.getElementById('cfg-mode-hint').classList.toggle('show', isCreatingNewTimer);
+      document.getElementById('cfg-prep').value = p.prepSec; document.getElementById('cfg-work').value = p.workSec;
+      document.getElementById('cfg-rest').value = p.restSec; document.getElementById('cfg-cycle-rest').value = p.cycleRestSec || 0;
+      document.getElementById('cfg-cycles').value = p.cycles; document.getElementById('cfg-repeats').value = p.repeats;
+    }
+    function startNewTimerDraft() { isCreatingNewTimer = true; populateTimerForm(); applyI18n(); }
+    function selectTimerPreset(id) { isCreatingNewTimer = false; timersStore.activeId = id; syncTimerToPreset(getTimerPreset()); populateTimerForm(); persistAndRender(); }
+    function saveCurrentTimerPreset() {
+      const vals = { name: document.getElementById('cfg-name').value.trim(), prepSec: +document.getElementById('cfg-prep').value || 0, workSec: +document.getElementById('cfg-work').value || 20, restSec: +document.getElementById('cfg-rest').value || 0, cycleRestSec: +document.getElementById('cfg-cycle-rest').value || 0, cycles: +document.getElementById('cfg-cycles').value || 1, repeats: +document.getElementById('cfg-repeats').value || 1 };
+      if (isCreatingNewTimer) { if (!vals.name) return; const id = 't_' + Date.now(); timersStore.presets.push({ id, ...vals, linkedWorkout: false, linkedSheetId: null }); timersStore.activeId = id; isCreatingNewTimer = false; }
+      else { const i = timersStore.presets.findIndex(x => x.id === timersStore.activeId); if (i >= 0) timersStore.presets[i] = { ...timersStore.presets[i], ...vals, name: vals.name || timersStore.presets[i].name }; }
+      syncTimerToPreset(getTimerPreset()); persistAndRender(); showToast('toast-timer', 'OK');
+    }
+    function deleteTimerPreset(id) { if (timersStore.presets.length <= 1) return; timersStore.presets = timersStore.presets.filter(p => p.id !== id); if (timersStore.activeId === id) timersStore.activeId = timersStore.presets[0].id; syncTimerToPreset(getTimerPreset()); persistAndRender(); }
+    function applyBodyweightTimerToPreset() { const bw = getBodyweightPreset(), i = timersStore.presets.findIndex(x => x.id === timersStore.activeId); if (i >= 0) timersStore.presets[i] = { ...timersStore.presets[i], prepSec: bw.prepSec, workSec: bw.workSec, restSec: bw.restSec, cycleRestSec: bw.cycleRestSec, cycles: bw.cycles, repeats: bw.repeats, linkedWorkout: true, linkedSheetId: null }; syncTimerToPreset(getTimerPreset()); populateTimerForm(); persistAndRender(); }
+    function applyCustomSheetToTimer(id, goTimer) { const s = customSheets.find(x => x.id === id); if (!s) return; const i = timersStore.presets.findIndex(x => x.id === timersStore.activeId); if (i >= 0) timersStore.presets[i] = { ...timersStore.presets[i], prepSec: s.prepSec, workSec: s.workSec, restSec: s.restSec, cycles: Math.max(1, s.items.length), repeats: s.repeats, linkedWorkout: true, linkedSheetId: s.id }; syncTimerToPreset(getTimerPreset()); populateTimerForm(); if (goTimer) openView('timer'); else persistAndRender(); }
+    function toggleIntervalTimer() {
+      if (intervalRun.done) { resetIntervalTimer(); return; }
+      intervalRun.running = !intervalRun.running;
+      clearInterval(intervalHandle); intervalHandle = null;
+      if (intervalRun.running) { settings.music = false; clearInterval(musicTimer); playBeep(intervalRun.phase); intervalHandle = setInterval(tickIntervalTimer, 1000); }
+      renderIntervalTimer();
+    }
+    function resetIntervalTimer() { syncTimerToPreset(getTimerPreset()); renderIntervalTimer(); }
+    function skipIntervalPhase() { advanceIntervalPhase(); }
+    function advanceIntervalPhase() {
+      const p = getTimerPreset();
+      if (intervalRun.phase === 'prep') { intervalRun.phase = 'work'; intervalRun.remaining = p.workSec; playBeep('work'); }
+      else if (intervalRun.phase === 'work') {
+        if (intervalRun.cycle < p.cycles && p.restSec > 0) { intervalRun.phase = 'rest'; intervalRun.remaining = p.restSec; playBeep('rest'); }
+        else if (intervalRun.cycle < p.cycles) { intervalRun.cycle++; intervalRun.remaining = p.workSec; playBeep('work'); }
+        else if (intervalRun.repeat < p.repeats && p.cycleRestSec > 0) { intervalRun.phase = 'cycle-rest'; intervalRun.remaining = p.cycleRestSec; playBeep('rest'); }
+        else if (intervalRun.repeat < p.repeats) { intervalRun.repeat++; intervalRun.cycle = 1; intervalRun.phase = 'work'; intervalRun.remaining = p.workSec; playBeep('work'); }
+        else { intervalRun.done = true; intervalRun.running = false; intervalRun.remaining = 0; clearInterval(intervalHandle); playBeep('done'); }
+      } else if (intervalRun.phase === 'rest') { intervalRun.cycle++; intervalRun.phase = 'work'; intervalRun.remaining = p.workSec; playBeep('work'); }
+      else { intervalRun.repeat++; intervalRun.cycle = 1; intervalRun.phase = p.prepSec > 0 ? 'prep' : 'work'; intervalRun.remaining = intervalRun.phase === 'prep' ? p.prepSec : p.workSec; }
+      renderIntervalTimer();
+    }
+    function tickIntervalTimer() { if (!intervalRun.running || intervalRun.done) return; intervalRun.remaining--; if (settings.countdown && intervalRun.remaining > 0 && intervalRun.remaining <= 5) playBeep('tick'); if (intervalRun.remaining <= 0) advanceIntervalPhase(); else renderIntervalTimer(); }
+    function phaseLabel(ph) { return ph === 'prep' ? T().phasePrep : ph === 'work' ? T().phaseWork : ph === 'cycle-rest' ? T().phaseCycleRest : T().phaseRest; }
+    function renderIntervalTimer() {
+      const p = getTimerPreset(), pill = document.getElementById('t-phase-pill'), clock = document.getElementById('t-clock'), bar = document.getElementById('t-progress');
+      document.body.className = `${settings.theme === 'light' ? 'theme-light ' : ''}${settings.compact ? 'compact ' : ''}${!settings.dots ? 'hide-dots ' : ''}${!settings.dynamicBg ? 'no-dynamic-bg ' : ''}${!settings.fx ? 'no-fx ' : ''}phase-${intervalRun.done ? 'done' : intervalRun.phase}`;
+      const maxSec = Math.max(1, intervalRun.phase === 'prep' ? p.prepSec : intervalRun.phase === 'rest' ? p.restSec : intervalRun.phase === 'cycle-rest' ? p.cycleRestSec : p.workSec);
+      pill.textContent = intervalRun.done ? T().done : phaseLabel(intervalRun.phase);
+      pill.className = `phase-pill ${intervalRun.done ? 'done' : intervalRun.phase}`;
+      clock.className = `big-clock ${intervalRun.done ? '' : intervalRun.phase}`;
+      clock.textContent = fmtClock(intervalRun.remaining);
+      bar.style.width = `${Math.max(0, Math.min(100, (intervalRun.remaining / maxSec) * 100))}%`;
+      document.getElementById('t-meta').textContent = `${p.name} · ${intervalRun.cycle}/${p.cycles} · ${intervalRun.repeat}/${p.repeats}`;
+      document.getElementById('btn-t-start').textContent = intervalRun.running ? T().pauseShort : T().start;
+      const exBar = document.getElementById('timer-ex-bar');
+      if (p.linkedWorkout) {
+        const bw = getBodyweightPreset(), s = p.linkedSheetId ? customSheets.find(x => x.id === p.linkedSheetId) : null;
+        const list = s ? s.items.map(t => ({ title: t, kind: 'squat' })) : bw.items;
+        const idx = Math.min(list.length - 1, (intervalRun.cycle - 1) % list.length);
+        exBar.classList.add('show'); exBar.classList.toggle('no-preview', !!s);
+        document.getElementById('timer-ex-name').textContent = list[idx].title;
+      } else exBar.classList.remove('show');
+    }
+
+    const canvas = document.getElementById('motion-canvas'), ctx = canvas.getContext('2d');
+    const miniCanvas = document.getElementById('mini-motion-canvas'), miniCtx = miniCanvas.getContext('2d');
+    let phaseClock = 0, rafStarted = false;
+    function solveIK2(root, target, l1, l2, sign = 1) {
+      const dx = target.x - root.x, dy = target.y - root.y;
+      const d = Math.max(1e-3, Math.min(l1 + l2 - 0.5, Math.hypot(dx, dy)));
+      const a = Math.atan2(dy, dx) + sign * Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))));
+      return { x: root.x + Math.cos(a) * l1, y: root.y + Math.sin(a) * l1 };
+    }
+    function seg(c, a, b, w, color) { c.save(); c.lineCap = 'round'; c.beginPath(); c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); c.strokeStyle = color; c.lineWidth = w; c.stroke(); c.restore(); }
+    function drawPose(c, w, h, kind, t, isRest) {
+      const floorY = 194, wave = 0.5 - 0.5 * Math.cos(t * Math.PI * 2), suit = '#2563eb', skin = '#f3c6a5';
+      c.save(); c.clearRect(0, 0, w, h); c.scale(w / 440, h / 225);
+      c.fillStyle = settings.theme === 'light' ? '#dbeafe' : '#0f172a'; c.fillRect(0, 0, 440, 225);
+      c.strokeStyle = '#64748b'; c.lineWidth = 2.5; c.beginPath(); c.moveTo(16, floorY); c.lineTo(424, floorY); c.stroke();
+      if (kind === 'pushup') {
+        const d = wave * 32, hip = { x: 186, y: 126 + d * .85 }, sh = { x: 286, y: 102 + d }, hand = { x: 298, y: floorY - 2 };
+        const el = solveIK2(sh, hand, 44, 44, -1);
+        seg(c, { x: 96, y: floorY - 8 }, hip, 14, suit); seg(c, hip, sh, 20, suit); seg(c, sh, el, 12, suit); seg(c, el, hand, 9, skin);
+        c.beginPath(); c.arc(sh.x + 32, sh.y + 8 - d * .15, 13, 0, Math.PI * 2); c.fillStyle = skin; c.fill();
+      } else if (kind === 'plank') {
+        const hip = { x: 192, y: 132 }, sh = { x: 288, y: 120 }, el = { x: 274, y: floorY - 6 }, hand = { x: 308, y: floorY - 3 };
+        seg(c, { x: 102, y: floorY - 7 }, hip, 14, suit); seg(c, hip, sh, 20, suit); seg(c, sh, el, 12, suit); seg(c, el, hand, 9, skin);
+        c.beginPath(); c.arc(sh.x + 36, sh.y + 3, 13, 0, Math.PI * 2); c.fillStyle = skin; c.fill();
+      } else {
+        const d = kind === 'lunge' ? wave * 40 : wave * 56, foot = { x: 226, y: floorY - 2 }, hip = { x: 186 - d * .35, y: 110 + d }, sh = { x: 204 + d * .25, y: 56 + d * .9 };
+        const knee = solveIK2(hip, foot, 50, 50, 1);
+        seg(c, foot, knee, 14, suit); seg(c, knee, hip, 16, suit); seg(c, hip, sh, 20, suit);
+        c.beginPath(); c.arc(sh.x + 10, sh.y - 26, 13, 0, Math.PI * 2); c.fillStyle = skin; c.fill();
+      }
+      if (isRest) { c.fillStyle = 'rgba(15,23,42,0.35)'; c.fillRect(0, 0, 440, 225); }
+      c.restore();
+    }
+    function loopCanvas() {
+      if (!rafStarted) { rafStarted = true; let last = performance.now();
+        const tick = now => {
+          const dt = Math.min(0.05, (now - last) / 1000); last = now;
+          if (sessionState?.running && sessionState.phase === 'work' && !sessionState.done) phaseClock = (phaseClock + dt * 0.68) % 1;
+          const items = getBodyweightPreset().items, item = sessionState ? items[sessionState.index] : items[0];
+          drawPose(ctx, canvas.width, canvas.height, item.kind, phaseClock, sessionState?.phase === 'work');
+          drawPose(miniCtx, miniCanvas.width, miniCanvas.height, item.kind, phaseClock, intervalRun.phase === 'work');
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      }
+    }
+
+    let sessionState = null, sessionInterval = null;
+    function totalRemainingSec(s) {
+      if (!s || s.done) return 0;
+      const items = getBodyweightPreset().items;
+      let t = Math.max(0, s.remaining) + (s.phase === 'work' ? items[s.index].restSec : 0);
+      for (let i = s.index + 1; i < items.length; i++) t += items[i].workSec + (i < items.length - 1 ? items[i].restSec : 0);
+      return t;
+    }
+    function openSession() {
+      sessionState = { index: 0, phase: 'work', remaining: getBodyweightPreset().items[0].workSec, running: false, paused: false, done: false };
+      document.getElementById('session-screen').classList.add('open');
+      document.getElementById('hdr-home-btn').style.display = 'inline-block';
+      renderSession();
+    }
+    function startSessionRun() {
+      if (!sessionState) return; if (sessionState.done) { restartSession(); return; }
+      sessionState.running = true; sessionState.paused = false; settings.music = false; clearInterval(musicTimer);
+      clearInterval(sessionInterval);
+      sessionInterval = setInterval(() => {
+        if (!sessionState?.running || sessionState.done) return;
+        sessionState.remaining--;
+        if (settings.countdown && sessionState.remaining > 0 && sessionState.remaining <= 5) playBeep('tick');
+        if (sessionState.remaining <= 0) {
+          const items = getBodyweightPreset().items;
+          if (sessionState.phase === 'work' && sessionState.index < items.length - 1) { sessionState.phase = 'rest'; sessionState.remaining = items[sessionState.index].restSec; playBeep('rest'); }
+          else if (sessionState.phase === 'rest') { sessionState.index++; sessionState.phase = 'work'; sessionState.remaining = items[sessionState.index].workSec; playBeep('work'); }
+          else { sessionState.done = true; sessionState.running = false; clearInterval(sessionInterval); playBeep('done'); }
+        }
+        renderSession();
+      }, 1000);
+      renderSession();
+    }
+    function pauseSessionRun() { if (!sessionState || sessionState.done) return; sessionState.running = false; sessionState.paused = true; clearInterval(sessionInterval); renderSession(); }
+    function restartSession() { clearInterval(sessionInterval); openSession(); }
+    function goMainMenu() {
+      clearInterval(sessionInterval); sessionState = null;
+      document.getElementById('session-screen').classList.remove('open');
+      openView('workout');
+    }
+    function renderSession() {
+      if (!sessionState) return;
+      const items = getBodyweightPreset().items, item = items[sessionState.index], next = items[sessionState.index + 1];
+      document.getElementById('session-badge').textContent = sessionState.done ? T().done : sessionState.phase === 'rest' ? T().rest : sessionState.running ? T().running : sessionState.paused ? T().paused : T().ready;
+      document.getElementById('session-counter').textContent = `${sessionState.index + 1}/${items.length}`;
+      document.getElementById('session-ex-title').textContent = sessionState.done ? T().done : item.title;
+      document.getElementById('session-cue').textContent = `${item.muscle} · ${item.cue}`;
+      document.getElementById('session-clock').textContent = fmtClock(sessionState.remaining);
+      document.getElementById('session-total-clock').textContent = fmtClock(totalRemainingSec(sessionState));
+      const showNext = !sessionState.done && next && (sessionState.phase === 'rest' || (sessionState.remaining > 0 && sessionState.remaining <= 5));
+      document.getElementById('session-next-banner').innerHTML = showNext ? `<span class="session-next-alert">${T().nextPrefix}: ${next.title}</span>` : '';
+      const isPaused = sessionState.paused && !sessionState.running && !sessionState.done;
+      const bStart = document.getElementById('btn-sess-start');
+      bStart.textContent = isPaused ? T().resume : T().start;
+      bStart.classList.toggle('resume', isPaused);
+      bStart.classList.toggle('selected', sessionState.running);
+      document.getElementById('session-queue-list').innerHTML = items.map((x, i) => `<div class="session-queue-item ${sessionState.done || i < sessionState.index ? 'done' : i === sessionState.index ? 'current' : ''}"><span">${i + 1}. ${x.title}</span><small>${x.workSec}s / ${x.restSec}s</small></div>`).join('');
+    }
+
+    let nowDate = new Date(), selectedDate = toKey(nowDate), viewYear = nowDate.getFullYear(), viewMonth = nowDate.getMonth(), activeView = 'workout';
+    function toggleDrawer(o) { document.getElementById('drawer').classList.toggle('open', o); document.getElementById('drawer-backdrop').classList.toggle('open', o); }
+    function openView(v) {
+      activeView = v;
+      for (const [k, id] of [['workout','sec-workout'],['timer','sec-timer'],['presets','sec-presets'],['my-sheets','sec-my-sheets'],['settings','sec-settings']]) document.getElementById(id).style.display = v === k ? 'block' : 'none';
+      document.getElementById('cal-card').style.display = v === 'workout' ? 'block' : 'none';
+      document.getElementById('top-menu').style.display = (v === 'workout' || v === 'timer') ? 'grid' : 'none';
+      document.getElementById('hdr-home-btn').style.display = (v !== 'workout' || sessionState) ? 'inline-block' : 'none';
+      for (const [id, k] of [['btn-w','workout'],['btn-t','timer'],['d-home','workout'],['d-presets','presets'],['d-my-sheets','my-sheets'],['d-settings','settings']]) document.getElementById(id)?.classList.toggle('active', v === k);
+      if (v === 'timer') populateTimerForm();
+      toggleDrawer(false); renderAll();
+    }
+    function changeMonth(d) { viewMonth += d; if (viewMonth < 0) { viewMonth = 11; viewYear--; } if (viewMonth > 11) { viewMonth = 0; viewYear++; } renderCalendar(); }
+    function renderCalendar() {
+      document.getElementById('cal-title').textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString(settings.lang === 'ru' ? 'ru-RU' : 'it-IT', { month: 'long', year: 'numeric' });
+      const offset = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7, days = new Date(viewYear, viewMonth + 1, 0).getDate();
+      let html = '';
+      for (let i = 0; i < offset; i++) html += '<div class="cal-day empty"></div>';
+      for (let d = 1; d <= days; d++) { const k = `${viewYear}-${pad(viewMonth + 1)}-${pad(d)}`, has = !!calendarData[k]?.workout?.length; html += `<button type="button" class="${k === selectedDate ? 'cal-day selected' : 'cal-day'}" onclick="selectedDate='${k}';renderAll()">${d}${has ? '<div class="dot"></div>' : ''}</button>`; }
+      document.getElementById('cal-grid').innerHTML = html;
+    }
+    function renderPresets() {
+      const bw = getBodyweightPreset();
+      document.getElementById('lbl-p').textContent = `${T().calDest}: ${selectedDate}`;
+      document.getElementById('presets-container').innerHTML = `<div class="preset-card"><div class="preset-title">${bw.name}</div><div class="ex-grid">${bw.items.map(x => `<div class="ex-chip"><strong>${x.title}</strong><small>${x.workSec}s / ${x.restSec}s</small><span>${x.muscle}</span></div>`).join('')}</div><div class="preset-actions"><button type="button" class="run-btn" onclick="openSession()">${T().openSheet}</button><button type="button" class="load-btn" onclick="(calendarData[selectedDate]||={workout:[]}).workout.push(...getBodyweightPreset().items.map(x=>x.title));persistAndRender()">${T().toCal}</button></div></div>`;
+    }
+    function exportBackup() { const b = new Blob([JSON.stringify({ settings, profilesStore, timersStore, customSheets, calendarData }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `myfit-${toKey(new Date())}.json`; a.click(); showToast('toast-settings', T().exportOk); }
+    function importBackup(e) { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const p = JSON.parse(r.result); if (p.settings) settings = { ...DEFAULT_SETTINGS, ...p.settings }; if (p.profilesStore) profilesStore = p.profilesStore; if (p.timersStore) timersStore = p.timersStore; if (p.customSheets) customSheets = p.customSheets; if (p.calendarData) calendarData = p.calendarData; persistAndRender(); showToast('toast-settings', T().importOk); } catch (_) {} }; r.readAsText(f); }
+    function dismissIntro() { const el = document.getElementById('intro-splash'); el.classList.add('leaving'); setTimeout(() => el.classList.add('gone'), 350); }
+
+    function applyI18n() {
+      const t = T();
+      document.documentElement.lang = settings.lang;
+      document.getElementById('hdr-title').textContent = activeView === 'workout' ? t.header : activeView === 'timer' ? t.navT : activeView === 'presets' ? t.presets : activeView === 'my-sheets' ? t.mySheets : t.settings;
+      document.getElementById('hdr-home-btn').textContent = t.homeBtn;
+      document.getElementById('drawer-hdr').textContent = t.drawerHdr; document.getElementById('drawer-lbl').textContent = t.drawerLbl;
+      document.getElementById('d-home').textContent = t.homeDrawer; document.getElementById('d-presets').textContent = t.presets; document.getElementById('d-my-sheets').textContent = t.mySheets; document.getElementById('d-settings').textContent = t.settings;
+      document.getElementById('acc-title').textContent = t.accTitle; document.getElementById('account-name-input').placeholder = t.accPlaceholder; document.getElementById('acc-create-btn').textContent = t.accCreate;
+      document.getElementById('btn-w').textContent = t.navW; document.getElementById('btn-t').textContent = t.navT;
+      document.getElementById('presets-title').textContent = t.presets; document.getElementById('my-sheets-title').textContent = t.mySheets; document.getElementById('set-title').textContent = t.settings;
+      document.getElementById('intro-title').textContent = t.welcome(getAccount().name); document.getElementById('intro-sub').textContent = t.introSub; document.getElementById('intro-btn').textContent = t.introBtn;
+      document.getElementById('btn-create-sheet').textContent = t.createSheet; document.getElementById('draft-sheet-name').placeholder = t.sheetNamePh; document.getElementById('draft-exercise-input').placeholder = t.exPh;
+      document.getElementById('btn-add-ex').textContent = t.add; document.getElementById('lbl-put-timer').textContent = t.putTimer; document.getElementById('btn-save-sheet').textContent = t.saveSheet; document.getElementById('btn-close-sheet').textContent = t.close;
+      document.getElementById('t-sec-title').textContent = t.timerSec; document.getElementById('t-cfg-title').textContent = t.timerCfg; document.getElementById('t-choose-title').textContent = t.timerChoose; document.getElementById('t-pick-title').textContent = t.timerPick;
+      document.getElementById('cfg-mode-hint').textContent = t.cfgHint;
+      document.getElementById('lbl-cfg-name').textContent = t.cfgName; document.getElementById('lbl-cfg-prep').textContent = t.cfgPrep; document.getElementById('lbl-cfg-work').textContent = t.cfgWork;
+      document.getElementById('lbl-cfg-rest').textContent = t.cfgRest; document.getElementById('lbl-cfg-cycle-rest').textContent = t.cfgCycleRest; document.getElementById('lbl-cfg-cycles').textContent = t.cfgCycles; document.getElementById('lbl-cfg-repeats').textContent = t.cfgRepeats;
+      document.getElementById('btn-t-save').textContent = t.cfgSave; document.getElementById('btn-t-new').textContent = t.cfgNew; document.getElementById('timer-ex-label').textContent = t.exLabel; document.getElementById('btn-t-skip').textContent = t.nextStep;
+      document.getElementById('set-div-general').textContent = t.setDivGen; document.getElementById('set-div-audio').textContent = t.setDivAudio;
+      document.getElementById('set-lang-name').textContent = t.langName; document.getElementById('set-lang-desc').textContent = t.langDesc;
+      document.getElementById('set-theme-name').textContent = t.themeName; document.getElementById('set-theme-desc').textContent = t.themeDesc;
+      document.getElementById('set-intro-name').textContent = t.setIntro; document.getElementById('set-bg-name').textContent = t.setBg; document.getElementById('set-fx-name').textContent = t.setFx; document.getElementById('set-compact-name').textContent = t.setCompact;
+      document.getElementById('set-music-name').textContent = t.setMusic; document.getElementById('set-beep-name').textContent = t.setBeep; document.getElementById('set-vib-name').textContent = t.setVib; document.getElementById('set-cd-name').textContent = t.setCd; document.getElementById('set-dots-name').textContent = t.setDots; document.getElementById('set-del-name').textContent = t.setDel;
+      document.getElementById('btn-exp').textContent = t.expBtn; document.getElementById('btn-imp').textContent = t.impBtn; document.getElementById('btn-rst').textContent = t.rstBtn;
+      document.getElementById('t-lang').textContent = settings.lang.toUpperCase();
+      document.getElementById('t-theme').textContent = settings.theme === 'light' ? t.themeLight : t.themeDark;
+      document.getElementById('btn-exit-sess').textContent = t.homeBtn; document.getElementById('session-phase-label').textContent = t.sessPhaseLbl; document.getElementById('session-total-lbl').textContent = t.sessTotalLbl; document.getElementById('session-queue-lbl').textContent = t.sessQueueLbl;
+      document.getElementById('btn-sess-pause').textContent = t.pause; document.getElementById('btn-sess-reset').textContent = t.restart; document.getElementById('btn-t-reset').textContent = t.reset;
+      for (const [k, id] of Object.entries({ showIntro:'t-showIntro', dynamicBg:'t-dynamicBg', fx:'t-fx', compact:'t-compact', music:'t-music', beep:'t-beep', vibration:'t-vibration', countdown:'t-countdown', dots:'t-dots', confirmDelete:'t-confirmDelete' })) {
+        const b = document.getElementById(id); if (b) { b.textContent = settings[k] ? 'ON' : 'OFF'; b.classList.toggle('on', !!settings[k]); }
+      }
+    }
+    function renderPickers() {
+      const p = getTimerPreset(), bw = getBodyweightPreset();
+      document.getElementById('pick-workout-title').textContent = bw.name;
+      document.getElementById('pick-workout-chips').innerHTML = bw.items.map(x => `<div class="ex-chip"><strong>${x.title}</strong><small>${x.workSec}s / ${x.restSec}s</small></div>`).join('');
+      document.getElementById('btn-open-sess').textContent = T().openSheet; document.getElementById('btn-apply-bw').textContent = T().applyTimes;
+      document.getElementById('timer-choice-list').innerHTML = timersStore.presets.map(x => `<div class="timer-choice-row"><button type="button" class="timer-choice-btn ${x.id === p.id ? 'active' : ''}" onclick="selectTimerPreset('${x.id}')"><span>${x.name}</span><small>${x.workSec}s/${x.restSec}s</small></button>${timersStore.presets.length > 1 ? `<button type="button" class="timer-choice-del" onclick="deleteTimerPreset('${x.id}')">✕</button>` : ''}</div>`).join('');
+    }
+    function persistAndRender() {
+      saveJSON('fitmenu_settings_v1', settings); saveJSON('fitmenu_profiles_v1', profilesStore);
+      saveJSON('fitmenu_custom_sheets_v1', customSheets); saveJSON('fitmenu_timers_v1', timersStore); saveJSON('fitmenu_v2', calendarData);
+      renderAll();
+    }
+    function renderAll() { applyI18n(); renderCalendar(); renderPresets(); renderMySheets(); renderAccounts(); renderPickers(); renderIntervalTimer(); renderSession(); }
+    if (!settings.showIntro) document.getElementById('intro-splash').classList.add('gone');
+    populateTimerForm(); loopCanvas(); renderAll();
+  </script>
+</body>
+</html>
